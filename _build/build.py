@@ -585,8 +585,12 @@ def city_cat_page(ck, cat):
     dongs = [x for x in AREAS if x[0] == ck]
     title = f"{city['name']} {C['name']} | {city['name']} {'상가·카페·매장' if cat == 'commercial' else '아파트·주택'} 인테리어 업체 {BRAND}"
     desc = f"{city['prov']} {city['name']} {C['name']} 업체 {BRAND}. {', '.join(x[2] for x in dongs[:6])} 등 {city['name']} 전 지역 {'상가, 카페, 음식점, 사무실' if cat == 'commercial' else '아파트, 주택 리모델링, 욕실, 주방'} 인테리어를 시공합니다. 상담 {PHONE}"
-    photos = CATS[cat]["photos"][:9]
+    _pr = _rng(ck, cat, "photos")
+    photos = CATS[cat]["photos"][:]
     hero = photos[0]
+    rest = photos[1:]
+    _pr.shuffle(rest)
+    photos = [hero] + rest[:5]
     groups = {}
     for x in dongs:
         groups.setdefault(x[3] or city["name"], []).append(x)
@@ -595,7 +599,25 @@ def city_cat_page(ck, cat):
         li = "".join(f'<li><a href="{up}{url_dong(x, cat)}">{x[2]} {C["short"]} 인테리어</a></li>' for x in xs)
         lists += f'<div class="area-group"><h3>{E(city["name"] + " " + g if g != city["name"] else city["name"])}</h3><ul class="chip-links">{li}</ul></div>'
     pseudo = (ck, "", city["name"], "", "", "", "")
-    qas = [(fill(q, pseudo, cat).replace(f"{city['name']} {city['name']}", city["name"]), fill(an, pseudo, cat).replace(f"{city['name']} {city['name']}", city["name"])) for q, an in FAQ[cat][:4]]
+    R = _rng(ck, cat, "citycat")
+    faq_pool = FAQ[cat][:]
+    R.shuffle(faq_pool)
+    qas = [(fill(q, pseudo, cat).replace(f"{city['name']} {city['name']}", city["name"]), fill(an, pseudo, cat).replace(f"{city['name']} {city['name']}", city["name"])) for q, an in faq_pool[:3]]
+    sample_dongs = [x[2] for x in dongs]
+    R.shuffle(sample_dongs)
+    d1, d2 = (sample_dongs + [city["name"], city["name"]])[:2]
+    qas.append((f"{d1}·{d2}도 {C['short']} 인테리어 상담이 되나요?", f"네. {d1}, {d2} 등 {city['name']} 전 지역 현장을 {BRAND} 대표가 직접 방문해 실측하고 상담합니다. 동네별 안내는 이 페이지 위쪽 목록에서 볼 수 있습니다."))
+    guide_items = GUIDE[cat][:]
+    R.shuffle(guide_items)
+    guide_items = guide_items[:4]
+    why_items = WHY[:]
+    R.shuffle(why_items)
+    why_items = why_items[:3]
+    lede = R.choice([
+        f"{city['name']} 전 지역 {'상가, 카페, 음식점, 사무실, 헤어샵' if cat == 'commercial' else '아파트, 빌라, 단독주택'} 인테리어를 {BRAND} 대표가 직접 상담하고 시공합니다. 아래에서 동네를 고르면 해당 지역 안내를 볼 수 있습니다.",
+        f"{d1}부터 {d2}까지, {city['name']}에서 {'매장을 열거나 바꾸려는' if cat == 'commercial' else '집을 고치려는'} 분들을 위해 동네별 안내를 모았습니다. 상담과 실측은 대표가 직접 합니다.",
+        f"{city['name']} {C['name']}는 {'업종과 오픈 일정' if cat == 'commercial' else '가족의 생활 방식과 입주 일정'}부터 듣고 시작합니다. 동네를 고르면 그 지역 현장 안내로 이동합니다.",
+    ])
     crumbs = [("홈", ""), ("지역별 인테리어", "area/"), (f"{city['name']} {C['name']}", None)]
     crumbs_view = [(n, up + u if u is not None else None) for n, u in crumbs]
     ld = {"@context": "https://schema.org", "@graph": [
@@ -613,7 +635,7 @@ def city_cat_page(ck, cat):
           <div class="hero-copy"><div>
             <p class="hero-area">{E(city['prov_full'])} {E(city['full'])}</p>
             <h1>{E(city['name'])}<br>{E(C['name'])}</h1>
-            <p class="hero-lede">{E(city['name'])} 전 지역 {E('상가, 카페, 음식점, 사무실, 헤어샵' if cat == 'commercial' else '아파트, 빌라, 단독주택')} 인테리어를 {BRAND} 대표가 직접 상담하고 시공합니다. 아래에서 동네를 고르면 해당 지역 안내를 볼 수 있습니다.</p>
+            <p class="hero-lede">{E(lede)}</p>
             <div class="hero-actions"><a href="tel:{PHONE}" class="btn btn-main">전화 상담 {PHONE}</a><a href="#dongs" class="btn btn-sub">동네별 보기</a></div>
           </div></div>
           <div class="area-hero-photo photo"><img src="{up}images/{hero[0]}" width="{hero[1]}" height="{hero[2]}" alt="{BRAND} {E(city['name'])} {E(C['name'])} {E(hero[5])}" fetchpriority="high"></div>
@@ -636,21 +658,20 @@ def city_cat_page(ck, cat):
       <div class="wrap"><div class="prose">
         <h2>{E(city['name'])} {E(C['name'])}, {BRAND}에 맡기면</h2>
         <p>{E(CITY_NOTE[ck])}</p>
-        <p>{E(fill(TYPE_NOTE[(cat, 'city')][1], pseudo, cat))}</p>
-        <p>{E(fill(TYPE_NOTE[(cat, 'town')][1], pseudo, cat))}</p>
+        <p>{E(fill(R.choice([TYPE_NOTE[(cat, 'city')][1], TYPE_NOTE[(cat, 'town')][1]]), pseudo, cat))}</p>
       </div></div>
-      <div class="wrap"><ul class="why-list">{''.join(f'<li><b>{E(t)}</b><span>{E(fill(x[2], pseudo, cat))}</span></li>' for t, x in WHY)}</ul></div>
+      <div class="wrap"><ul class="why-list">{''.join(f'<li><b>{E(t)}</b><span>{E(fill(x[2], pseudo, cat))}</span></li>' for t, x in why_items)}</ul></div>
     </section>
     <section class="sec sec-tint" id="guide">
       <div class="wrap">
         <div class="sec-head"><h2>{E(city['name'])} {E(C['short'])} 인테리어 준비 안내</h2><p>상담 전에 알아 두시면 좋은 내용입니다.</p></div>
-        <ul class="guide-list">{''.join(f'<li><h3>{E(t)}</h3><p>{E(fill(x[2], pseudo, cat))}</p></li>' for t, x in GUIDE[cat])}</ul>
+        <ul class="guide-list">{''.join(f'<li><h3>{E(t)}</h3><p>{E(fill(x[2], pseudo, cat))}</p></li>' for t, x in guide_items)}</ul>
       </div>
     </section>
     <section class="sec" id="process">
       <div class="wrap">
         <div class="sec-head"><h2>{E(city['name'])} 인테리어 진행 과정</h2><p>첫 통화부터 완공 후 점검까지 같은 사람이 끝까지 챙깁니다.</p></div>
-        <ol class="steps">{''.join(f'<li><h3>{t}</h3><p>{E(v[2])}</p></li>' for t, v in STEP_V)}</ol>
+        <ol class="steps">{''.join(f'<li><h3>{t}</h3><p>{E(R.choice(v).replace("{dong}", d1))}</p></li>' for t, v in STEP_V)}</ol>
       </div>
     </section>
 {faq_block(qas)}
